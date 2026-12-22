@@ -31,7 +31,7 @@ async function loadPlanner() {
   const marker = built.indexOf("Playlist anlegen und Übergänge schreiben");
   assert.ok(marker > 0, "Abschnitts-Überschrift nicht gefunden");
   const cut = built.lastIndexOf("  // ------", marker);
-  const code = built.slice(0, cut) + "\n  globalThis.__planner = { buildAnalysis, planPair, KIND };\n})();";
+  const code = built.slice(0, cut) + "\n  globalThis.__planner = { buildAnalysis, planPair, songKey, KIND };\n})();";
   const empty = async () => null;
   const Spicetify = {
     Player: {}, PopupModal: {}, Topbar: {}, GraphQL: { Definitions: {} },
@@ -49,6 +49,36 @@ async function loadPlanner() {
   assert.ok(ctx.__planner, "Planer wurde nicht geladen");
   return ctx.__planner;
 }
+
+test("Song-Schlüssel behalten Titelanfänge, Klammerwörter und Bindestriche", async () => {
+  const { songKey } = await loadPlanner();
+  const key = (name) => songKey({ name, artists: [{ name: "Test Artist" }] });
+  for (const [a, b] of [
+    ["(First Intro) Sunrise", "(Other Intro) Sunset"],
+    ["[Opening]", "[Closing]"],
+    ["Non-Stop", "Non-Violent"],
+    ["Theme (Early) Continues", "Theme (Late) Continues"],
+  ]) {
+    assert.notEqual(key(a), key(b), `${a} / ${b}`);
+  }
+});
+
+test("Song-Schlüssel ignorieren Versionssuffixe, nicht den Künstler", async () => {
+  const { songKey } = await loadPlanner();
+  const key = (name, artist = "Test Artist") => songKey({ name, artists: [{ name: artist }] });
+  for (const title of [
+    "Hello - Remastered 2011",
+    "Hello (Live)",
+    "Hello [Live]",
+    "Hello (Live) - Remastered 2011",
+    "Hello (Live) [Remastered 2011]",
+  ]) {
+    assert.equal(key(title), key("Hello"), title);
+  }
+  assert.equal(key("[Opening] (Live) - Remastered"), key("[Opening]"));
+  assert.notEqual(key("[Opening] (Live) - Remastered"), key(""));
+  assert.notEqual(key("Hello"), key("Hello", "Other Artist"));
+});
 
 // künstliches Lied: gleichmäßiges Raster, ruhiges Intro und Outro, kein Gesang
 function song(planner, name, bpm, dur = 200) {

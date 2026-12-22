@@ -34,6 +34,17 @@
   const img = (u) => (u && u.startsWith("spotify:image:") ? "https://i.scdn.co/image/" + u.slice(14) : u || "");
   const idOf = (uri) => uri.split(":").pop();
   const clone = (o) => JSON.parse(JSON.stringify(o));
+  const songKey = (t) => {
+    let title = (t.name || "").trim().toLowerCase();
+    const suffix = /(?:\s+-\s+.+|\s*\([^()]*\)|\s*\[[^[\]]*\])$/;
+    // Auch kombinierte Versionszusätze abtrennen, ohne den Titel zu leeren.
+    while (true) {
+      const base = title.replace(suffix, "").trimEnd();
+      if (!base || base === title) break;
+      title = base;
+    }
+    return `${title}|${(t.artists?.[0]?.name || "").toLowerCase()}`;
+  };
 
   // bricht nach ms ab (Spotify antwortet direkt nach Änderungen manchmal sehr langsam)
   const withTimeout = (promise, ms) => Promise.race([promise, new Promise((_, rej) => setTimeout(() => rej(new Error("Zeitüberschreitung")), ms))]);
@@ -2153,7 +2164,6 @@
     return { cands: checked, genre, home: [...home] };
   }
 
-  const songKey = (t) => `${(t.name || "").toLowerCase().replace(/\s*[-(\[].*$/, "")}|${(t.artists?.[0]?.name || "").toLowerCase()}`;
   async function suggestForPlaylistMode(tracks, mode = "similar", n = 15) {
     if (mode === "similar") return suggestForPlaylist(tracks, n);
     const inPl = new Set(tracks.map((t) => t.uri));
